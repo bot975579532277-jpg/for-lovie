@@ -13,63 +13,46 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download repository files
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Find Android SDK
-        run: |
-          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" >> "$GITHUB_ENV"
-          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f | head -n 1)
-          if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager tidak ditemukan"
-            exit 1
-          fi
-          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-      - name: Install Android SDK packages
-        run: |
-          yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Extract Android project
+      - name: Extract project ZIP
         run: |
           unzip -q For_Lovie_Reminder_2.0_Project.zip -d project
-          SETTINGS=$(find project -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
-          if [ -z "$SETTINGS" ]; then
-            echo "File settings.gradle tidak ditemukan"
+
+          PROJECT_DIR=$(find project -type f -name settings.gradle.kts -printf '%h\n' | head -n 1)
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "File settings.gradle.kts tidak ditemukan!"
             exit 1
           fi
-          PROJECT_DIR=$(dirname "$SETTINGS")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Project ditemukan di $PROJECT_DIR"
 
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project ditemukan: $PROJECT_DIR"
 
       - name: Build APK
         run: |
-          GRADLEW=$(find "$PROJECT_DIR" -name gradlew -type f | head -n 1)
+          cd "$PROJECT_DIR"
+          gradle assembleDebug
 
-          if [ -z "$GRADLEW" ]; then
-            echo "Gradle wrapper tidak ditemukan."
-            echo "Isi folder proyek:"
-            find "$PROJECT_DIR" -maxdepth 3 -type f | head -100
-            exit 1
-          fi
+      - name: Find APK
+        run: |
+          find "$PROJECT_DIR" -type f -name "*.apk"
 
-          cd "$(dirname "$GRADLEW")"
-          chmod +x "$GRADLEW"
-          "$GRADLEW" assembleDebug
-
-
-      - name: Save APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: For-Lovie-APK
-          path: project/**/build/outputs/apk/debug/*.apk
+          path: project/ForLovie2/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
