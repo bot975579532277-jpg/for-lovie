@@ -50,11 +50,22 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project ditemukan di $PROJECT_DIR"
 
+
       - name: Build APK
         run: |
-          cd "$PROJECT_DIR"
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          GRADLEW=$(find "$PROJECT_DIR" -name gradlew -type f | head -n 1)
+
+          if [ -z "$GRADLEW" ]; then
+            echo "Gradle wrapper tidak ditemukan."
+            echo "Isi folder proyek:"
+            find "$PROJECT_DIR" -maxdepth 3 -type f | head -100
+            exit 1
+          fi
+
+          cd "$(dirname "$GRADLEW")"
+          chmod +x "$GRADLEW"
+          "$GRADLEW" assembleDebug
+
 
       - name: Save APK
         uses: actions/upload-artifact@v4
